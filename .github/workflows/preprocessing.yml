@@ -59,9 +59,7 @@ jobs:
         git config --local user.name "GitHub Action"
         git add preprocessing/wine_quality_preprocessing/
         git diff --staged --quiet || git commit -m "chore: update preprocessed dataset [skip ci]"
-        git push
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
     
     - name: Upload preprocessing artifacts
       uses: actions/upload-artifact@v4
