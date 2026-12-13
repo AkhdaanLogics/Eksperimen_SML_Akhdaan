@@ -19,6 +19,7 @@ jobs:
       uses: actions/checkout@v4
       with:
         fetch-depth: 0
+        persist-credentials: true
     
     - name: Set up Python 3.12
       uses: actions/setup-python@v5
@@ -59,7 +60,7 @@ jobs:
         git config --local user.name "GitHub Action"
         git add preprocessing/wine_quality_preprocessing/
         git diff --staged --quiet || git commit -m "chore: update preprocessed dataset [skip ci]"
-        git push https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git
+        git push
     
     - name: Upload preprocessing artifacts
       uses: actions/upload-artifact@v4
