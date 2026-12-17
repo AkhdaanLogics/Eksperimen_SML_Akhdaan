@@ -1,0 +1,18 @@
+{
+  "rows": 6497,
+  "features": [
+    "fixed acidity",
+    "volatile acidity",
+    "citric acid",
+    "residual sugar",
+    "chlorides",
+    "free sulfur dioxide",
+    "total sulfur dioxide",
+    "density",
+    "pH",
+    "sulphates",
+    "alcohol",
+    "wine_type_encoded"
+  ],
+  "target": "quality_binary"
+}

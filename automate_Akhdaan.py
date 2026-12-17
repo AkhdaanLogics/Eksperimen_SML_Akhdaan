@@ -1,71 +1,76 @@
+import argparse
+import json
 import os
+
+import joblib
 import numpy as np
 import pandas as pd
-import joblib
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import StandardScaler, LabelEncoder
-from sklearn.datasets import fetch_openml  # fallback kalau URL UCI down
+from sklearn.preprocessing import StandardScaler
 
-def preprocess_data(test_size=0.2, random_state=42):
-    """
-    Otomatisasi preprocessing Wine Quality dataset.
-    Return: X_train_scaled, X_test_scaled, y_train, y_test
-    """
-    # 1. Load data (dari UCI URL, fallback ke OpenML)
-    try:
-        url_red = "https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-red.csv"
-        url_white = "https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-white.csv"
-        df_red = pd.read_csv(url_red, sep=';')
-        df_white = pd.read_csv(url_white, sep=';')
-    except:
-        # Fallback: fetch_openml (wine quality ada di OpenML)
-        from sklearn.datasets import fetch_openml
-        wine = fetch_openml(name='wine-quality', version=1, as_frame=True)
-        df = wine.frame
-        # Split red/white tidak tersedia, skip wine_type
-        df['wine_type'] = 'unknown'
-    
-    df_red['wine_type'] = 'red'
-    df_white['wine_type'] = 'white'
-    df = pd.concat([df_red, df_white], ignore_index=True)
-    
-    # 2. Handle missing values
-    df = df.dropna()
-    
-    # 3. Encode wine_type
-    le = LabelEncoder()
-    df['wine_type_encoded'] = le.fit_transform(df['wine_type'])
-    
-    # 4. Target: quality >= 7 -> good (1), else 0
-    df['quality_binary'] = (df['quality'] >= 7).astype(int)
-    
-    # 5. Features & target
-    X = df.drop(['quality', 'wine_type', 'quality_binary'], axis=1)
-    y = df['quality_binary']
-    
-    # 6. Train-test split
+
+def load_wine_data(raw_dir=None):
+    raw_dir = raw_dir or os.path.join(os.path.dirname(__file__), "wine_quality_raw")
+    red_path = os.path.join(raw_dir, "winequality-red.csv")
+    white_path = os.path.join(raw_dir, "winequality-white.csv")
+
+    if os.path.exists(red_path) and os.path.exists(white_path):
+        red = pd.read_csv(red_path, sep=";")
+        white = pd.read_csv(white_path, sep=";")
+    else:
+        red_url = "https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-red.csv"
+        white_url = "https://archive.ics.uci.edu/ml/machine-learning-databases/wine-quality/winequality-white.csv"
+        red = pd.read_csv(red_url, sep=";")
+        white = pd.read_csv(white_url, sep=";")
+
+    red["wine_type"] = "red"
+    white["wine_type"] = "white"
+    return pd.concat([red, white], ignore_index=True)
+
+
+def preprocess_data(test_size=0.2, random_state=42, raw_dir=None, output_dir=None):
+    df = load_wine_data(raw_dir)
+    df = df.dropna().copy()
+    df["wine_type_encoded"] = df["wine_type"].map({"red": 0, "white": 1})
+    df["quality_binary"] = (df["quality"] >= 7).astype(int)
+
+    X = df.drop(columns=["quality", "quality_binary", "wine_type"])
+    y = df["quality_binary"]
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=test_size, random_state=random_state, stratify=y
     )
-    
-    # 7. Scaling
+
     scaler = StandardScaler()
     X_train_scaled = scaler.fit_transform(X_train)
     X_test_scaled = scaler.transform(X_test)
-    
-    # 8. Save artifacts (optional, untuk inference)
-    output_dir = os.path.join(os.path.dirname(__file__), 'namadataset_preprocessing')
+
+    if output_dir is None:
+        output_dir = os.path.join(os.path.dirname(__file__), "namadataset_preprocessing")
     os.makedirs(output_dir, exist_ok=True)
-    joblib.dump(scaler, os.path.join(output_dir, 'scaler.pkl'))
-    joblib.dump(le, os.path.join(output_dir, 'label_encoder_wine_type.pkl'))
-    joblib.dump(X.columns.tolist(), os.path.join(output_dir, 'feature_names.pkl'))
-    
+    np.save(os.path.join(output_dir, "X_train.npy"), X_train_scaled)
+    np.save(os.path.join(output_dir, "X_test.npy"), X_test_scaled)
+    np.save(os.path.join(output_dir, "y_train.npy"), y_train.to_numpy())
+    np.save(os.path.join(output_dir, "y_test.npy"), y_test.to_numpy())
+    joblib.dump(scaler, os.path.join(output_dir, "scaler.pkl"))
+    joblib.dump(list(X.columns), os.path.join(output_dir, "feature_names.pkl"))
+    pd.DataFrame(X_train_scaled, columns=X.columns).assign(
+        quality_binary=y_train.to_numpy()
+    ).to_csv(os.path.join(output_dir, "wine_processed.csv"), index=False)
+    with open(os.path.join(output_dir, "metadata.json"), "w", encoding="utf-8") as file:
+        json.dump({"rows": int(len(df)), "features": list(X.columns),
+                   "target": "quality_binary"}, file, indent=2)
+
     return X_train_scaled, X_test_scaled, y_train, y_test
 
-if __name__ == '__main__':
-    X_train, X_test, y_train, y_test = preprocess_data()
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("raw_dir", nargs="?", default=None)
+    parser.add_argument("output_dir", nargs="?", default=None)
+    args = parser.parse_args()
+    X_train, X_test, y_train, y_test = preprocess_data(
+        raw_dir=args.raw_dir, output_dir=args.output_dir
+    )
     print("Otomatisasi preprocessing berhasil dijalankan!")
     print(f"Ukuran data training: {X_train.shape}")
     print(f"Ukuran data testing: {X_test.shape}")
-    print(f"Distribusi target train: {np.bincount(y_train)}")
-    print(f"Distribusi target test: {np.bincount(y_test)}")
