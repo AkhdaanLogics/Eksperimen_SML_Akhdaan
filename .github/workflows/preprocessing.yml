@@ -1,0 +1,81 @@
+name: Automated Data Preprocessing
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'wine_quality_raw/**'
+      - 'preprocessing/automate_Akhdaan.py'
+  workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * 0'  # Weekly on Sunday at 2 AM
+
+jobs:
+  preprocess:
+    runs-on: ubuntu-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0
+        persist-credentials: true
+    
+    - name: Set up Python 3.12
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    
+    - name: Install dependencies
+      run: |
+        python -m pip install --upgrade pip
+        pip install pandas numpy scikit-learn joblib
+    
+    - name: Run preprocessing pipeline
+      run: |
+        cd preprocessing
+        python automate_Akhdaan.py ../wine_quality_raw wine_quality_preprocessing
+    
+    - name: Verify outputs
+      run: |
+        ls -la preprocessing/wine_quality_preprocessing/
+        python -c "
+        import numpy as np
+        import joblib
+        X_train = np.load('preprocessing/wine_quality_preprocessing/X_train.npy')
+        X_test = np.load('preprocessing/wine_quality_preprocessing/X_test.npy')
+        y_train = np.load('preprocessing/wine_quality_preprocessing/y_train.npy')
+        y_test = np.load('preprocessing/wine_quality_preprocessing/y_test.npy')
+        scaler = joblib.load('preprocessing/wine_quality_preprocessing/scaler.pkl')
+        print(f'X_train: {X_train.shape}')
+        print(f'X_test: {X_test.shape}')
+        print(f'y_train: {y_train.shape}')
+        print(f'y_test: {y_test.shape}')
+        print(f'Scaler: {type(scaler).__name__}')
+        "
+    
+    - name: Commit and push processed data
+      run: |
+        git config --local user.email "action@github.com"
+        git config --local user.name "GitHub Action"
+        git add preprocessing/wine_quality_preprocessing/
+        git diff --staged --quiet || git commit -m "chore: update preprocessed dataset [skip ci]"
+        git push
+    
+    - name: Upload preprocessing artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: wine-quality-preprocessed-data
+        path: preprocessing/wine_quality_preprocessing/
+        retention-days: 30
+
+  notify:
+    needs: preprocess
+    runs-on: ubuntu-latest
+    if: always()
+    steps:
+    - name: Send notification
+      if: failure()
+      run: |
+        echo "Preprocessing workflow failed!"
+        exit 1
