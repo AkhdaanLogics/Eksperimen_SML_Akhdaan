@@ -5,7 +5,7 @@ on:
     branches: [ main, master ]
     paths:
       - 'wine_quality_raw/**'
-      - 'preprocessing/automate_Akhdaan.py'
+      - 'automate_Akhdaan.py'
   workflow_dispatch:
   schedule:
     - cron: '0 2 * * 0'  # Weekly on Sunday at 2 AM
@@ -33,19 +33,19 @@ jobs:
     
     - name: Run preprocessing pipeline
       run: |
-        python preprocessing/automate_Akhdaan.py preprocessing/wine_quality_raw preprocessing/namadataset_preprocessing
+        python automate_Akhdaan.py wine_quality_raw namadataset_preprocessing
     
     - name: Verify outputs
       run: |
-        ls -la preprocessing/namadataset_preprocessing/
+        ls -la namadataset_preprocessing/
         python -c "
         import numpy as np
         import joblib
-        X_train = np.load('preprocessing/namadataset_preprocessing/X_train.npy')
-        X_test = np.load('preprocessing/namadataset_preprocessing/X_test.npy')
-        y_train = np.load('preprocessing/namadataset_preprocessing/y_train.npy')
-        y_test = np.load('preprocessing/namadataset_preprocessing/y_test.npy')
-        scaler = joblib.load('preprocessing/namadataset_preprocessing/scaler.pkl')
+        X_train = np.load('namadataset_preprocessing/X_train.npy')
+        X_test = np.load('namadataset_preprocessing/X_test.npy')
+        y_train = np.load('namadataset_preprocessing/y_train.npy')
+        y_test = np.load('namadataset_preprocessing/y_test.npy')
+        scaler = joblib.load('namadataset_preprocessing/scaler.pkl')
         print(f'X_train: {X_train.shape}')
         print(f'X_test: {X_test.shape}')
         print(f'y_train: {y_train.shape}')
@@ -57,7 +57,7 @@ jobs:
       run: |
         git config --local user.email "action@github.com"
         git config --local user.name "GitHub Action"
-        git add preprocessing/namadataset_preprocessing/
+        git add namadataset_preprocessing/
         git diff --staged --quiet || git commit -m "chore: update preprocessed dataset [skip ci]"
         git push
     
@@ -65,7 +65,7 @@ jobs:
       uses: actions/upload-artifact@v4
       with:
         name: wine-quality-preprocessed-data
-        path: preprocessing/namadataset_preprocessing/
+        path: namadataset_preprocessing/
         retention-days: 30
 
   notify:
